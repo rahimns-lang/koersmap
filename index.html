@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wielerwedstrijden Kaart</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --asphalt:#1C1F23;
+    --asphalt-soft:#2A2E33;
+    --chalk:#F6F4EF;
+    --chalk-dim:#E7E3D9;
+    --maillot-jaune:#FFD100;
+    --maillot-rouge:#E63946;
+    --maillot-vert:#2E7D32;
+    --maillot-bleu:#3E6C9E;
+    --line:#3A3F45;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;}
+  body{
+    font-family:'Inter',sans-serif;
+    background:var(--asphalt);
+    color:var(--chalk);
+  }
+  .app{display:flex;height:650px;min-height:400px;}
+
+  /* ---- Sidebar ---- */
+  .sidebar{
+    width:340px;
+    min-width:340px;
+    background:var(--asphalt);
+    display:flex;
+    flex-direction:column;
+    border-right:2px solid var(--line);
+  }
+  .brand{
+    padding:22px 20px 16px;
+    border-bottom:2px solid var(--line);
+  }
+  .bib{
+    display:inline-block;
+    background:var(--chalk);
+    color:var(--asphalt);
+    font-family:'Bebas Neue',sans-serif;
+    font-size:13px;
+    letter-spacing:1px;
+    padding:2px 8px;
+    border-radius:3px;
+    margin-bottom:8px;
+  }
+  .brand h1{
+    font-family:'Bebas Neue',sans-serif;
+    font-size:30px;
+    letter-spacing:1px;
+    line-height:1;
+    margin:0 0 6px;
+  }
+  .brand p{
+    font-size:13px;
+    color:#A8ACB2;
+    margin:0;
+    line-height:1.5;
+  }
+
+  .legend{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px 14px;
+    padding:14px 20px;
+    border-bottom:2px solid var(--line);
+    font-size:12px;
+    color:#C7CAD0;
+  }
+  .legend span{display:inline-flex;align-items:center;gap:6px;}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none;}
+
+  .list-wrap{
+    flex:1;
+    overflow-y:auto;
+    padding:10px 0;
+  }
+  .empty-state{
+    padding:30px 20px;
+    color:#8B8F96;
+    font-size:13px;
+    line-height:1.6;
+    text-align:center;
+  }
+  .race-row{
+    display:flex;
+    align-items:flex-start;
+    gap:12px;
+    padding:12px 20px;
+    border-bottom:1px solid var(--line);
+    cursor:pointer;
+    transition:background .15s ease;
+  }
+  .race-row:hover{background:var(--asphalt-soft);}
+  .race-number{
+    font-family:'Bebas Neue',sans-serif;
+    font-size:15px;
+    width:34px;height:34px;
+    border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    flex:none;
+    color:var(--asphalt);
+    border:2px solid var(--asphalt);
+  }
+  .race-info{flex:1;min-width:0;}
+  .race-info .name{
+    font-weight:600;
+    font-size:14px;
+    margin:0 0 2px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .race-info .meta{
+    font-size:12px;
+    color:#9BA0A6;
+    display:flex;
+    gap:8px;
+    align-items:center;
+  }
+  .race-info a{color:var(--maillot-jaune);text-decoration:none;font-size:12px;}
+  .race-info a:hover{text-decoration:underline;}
+  .del-btn{
+    background:none;border:none;color:#6C7076;
+    cursor:pointer;font-size:16px;line-height:1;
+    padding:4px;flex:none;
+  }
+  .del-btn:hover{color:var(--maillot-rouge);}
+
+  /* ---- Map ---- */
+  #map{flex:1;height:100%;background:var(--chalk-dim);}
+
+  /* Popup form on map */
+  .rf{font-family:'Inter',sans-serif;width:220px;}
+  .rf h3{
+    font-family:'Bebas Neue',sans-serif;
+    font-size:18px;letter-spacing:.5px;
+    margin:0 0 10px;color:var(--asphalt);
+  }
+  .rf label{
+    display:block;font-size:11px;font-weight:600;
+    color:#555;margin:8px 0 3px;text-transform:uppercase;letter-spacing:.4px;
+  }
+  .rf input,.rf select{
+    width:100%;padding:6px 8px;font-size:13px;
+    border:1px solid #CCC;border-radius:4px;font-family:'Inter',sans-serif;
+  }
+  .rf .actions{display:flex;gap:8px;margin-top:12px;}
+  .rf button{
+    flex:1;padding:7px 0;border:none;border-radius:4px;
+    font-family:'Inter',sans-serif;font-weight:600;font-size:13px;cursor:pointer;
+  }
+  .rf .save{background:var(--asphalt);color:var(--chalk);}
+  .rf .save:hover{background:#000;}
+  .rf .cancel{background:#EAEAEA;color:#333;}
+  .rf .cancel:hover{background:#DDD;}
+
+  .popup-info{font-family:'Inter',sans-serif;min-width:180px;}
+  .popup-info h3{
+    font-family:'Bebas Neue',sans-serif;
+    font-size:18px;margin:0 0 4px;color:var(--asphalt);letter-spacing:.5px;
+  }
+  .popup-info .cat{
+    display:inline-block;font-size:11px;font-weight:700;
+    padding:2px 7px;border-radius:3px;color:#fff;margin-bottom:6px;
+  }
+  .popup-info .date{font-size:12px;color:#555;margin:0 0 8px;}
+  .popup-info a.link-btn{
+    display:inline-block;font-size:12px;font-weight:600;
+    color:#fff;background:var(--asphalt);padding:5px 10px;
+    border-radius:4px;text-decoration:none;margin-top:2px;
+  }
+  .popup-info button.del{
+    display:block;margin-top:8px;background:none;border:none;
+    color:var(--maillot-rouge);font-size:12px;cursor:pointer;padding:0;
+    text-decoration:underline;
+  }
+
+  .leaflet-popup-content-wrapper{border-radius:8px;}
+
+  ::-webkit-scrollbar{width:8px;}
+  ::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px;}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="sidebar">
+    <div class="brand">
+      <span class="bib">START LIJST</span>
+      <h1>Wielerwedstrijden</h1>
+      <p>Klik ergens op de kaart om een wedstrijd toe te voegen. Je gegevens blijven bewaard voor de volgende keer.</p>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="list-wrap" id="list-wrap">
+      <div class="empty-state">Wedstrijden laden…</div>
+    </div>
+  </div>
+  <div id="map"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+(function(){
+
+  var CATEGORIES = {
+    grote_ronde:  { label: "Grote Ronde",        color: "#FFD100" },
+    monument:     { label: "Monument",           color: "#E63946" },
+    worldtour:    { label: "WorldTour eendaags",  color: "#2E7D32" },
+    overig:       { label: "Overig",              color: "#3E6C9E" }
+  };
+
+  var STORAGE_KEY = "races";
+  var races = [];           // {id,name,date,category,url,lat,lng}
+  var markers = {};         // id -> leaflet marker
+  var tempMarker = null;
+
+  var map = L.map('map', { zoomControl: true }).setView([48.5, 6.5], 5);
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> bijdragers'
+  }).addTo(map);
+
+  // ---------- Legend ----------
+  var legendEl = document.getElementById('legend');
+  Object.keys(CATEGORIES).forEach(function(key){
+    var c = CATEGORIES[key];
+    var span = document.createElement('span');
+    span.innerHTML = '<span class="dot" style="background:' + c.color + '"></span>' + c.label;
+    legendEl.appendChild(span);
+  });
+
+  // ---------- Icon factory ----------
+  function makeIcon(category){
+    var color = (CATEGORIES[category] || CATEGORIES.overig).color;
+    return L.divIcon({
+      className: '',
+      html: '<div style="width:26px;height:26px;border-radius:50%;background:' + color +
+            ';border:3px solid #1C1F23;box-shadow:0 1px 4px rgba(0,0,0,.4);"></div>',
+      iconSize: [26,26],
+      iconAnchor: [13,13],
+      popupAnchor: [0,-13]
+    });
+  }
+
+  function fmtDate(d){
+    if(!d) return "Datum onbekend";
+    var parts = d.split('-');
+    if(parts.length !== 3) return d;
+    var months = ["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"];
+    return parseInt(parts[2],10) + ' ' + months[parseInt(parts[1],10)-1] + ' ' + parts[0];
+  }
+
+  function escapeHtml(str){
+    return (str||'').replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  // ---------- Persistence (browser localStorage) ----------
+  function loadRaces(){
+    try{
+      var raw = localStorage.getItem(STORAGE_KEY);
+      races = raw ? JSON.parse(raw) : [];
+    }catch(e){
+      races = [];
+    }
+    races.forEach(addMarkerForRace);
+    renderList();
+  }
+
+  function persist(){
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(races));
+    }catch(e){
+      console.error('Opslaan mislukt', e);
+    }
+  }
+
+  // ---------- Marker + popup ----------
+  function addMarkerForRace(race){
+    var marker = L.marker([race.lat, race.lng], { icon: makeIcon(race.category) }).addTo(map);
+    marker.bindPopup(popupHtml(race));
+    marker.on('popupopen', function(){
+      var btn = document.getElementById('del-' + race.id);
+      if(btn) btn.addEventListener('click', function(){ deleteRace(race.id); });
+    });
+    markers[race.id] = marker;
+  }
+
+  function popupHtml(race){
+    var cat = CATEGORIES[race.category] || CATEGORIES.overig;
+    var linkHtml = race.url
+      ? '<a class="link-btn" href="' + escapeHtml(race.url) + '" target="_blank" rel="noopener">Bekijk wedstrijd ↗</a>'
+      : '';
+    return '<div class="popup-info">' +
+      '<h3>' + escapeHtml(race.name) + '</h3>' +
+      '<span class="cat" style="background:' + cat.color + '">' + cat.label + '</span>' +
+      '<p class="date">' + fmtDate(race.date) + '</p>' +
+      linkHtml +
+      '<button class="del" id="del-' + race.id + '">Verwijderen</button>' +
+      '</div>';
+  }
+
+  // ---------- Add-race form on map click ----------
+  map.on('click', function(e){
+    if(tempMarker){ map.removeLayer(tempMarker); tempMarker = null; }
+    var latlng = e.latlng;
+    tempMarker = L.marker(latlng, { icon: makeIcon('overig'), opacity: 0.85 }).addTo(map);
+    tempMarker.bindPopup(formHtml(), { closeOnClick:false, autoClose:false }).openPopup();
+
+    tempMarker.on('popupclose', function(){
+      if(tempMarker){ map.removeLayer(tempMarker); tempMarker = null; }
+    });
+
+    setTimeout(function(){
+      var form = document.getElementById('race-form');
+      if(!form) return;
+      form.addEventListener('submit', function(ev){
+        ev.preventDefault();
+        var name = document.getElementById('rf-name').value.trim();
+        if(!name) return;
+        var date = document.getElementById('rf-date').value;
+        var category = document.getElementById('rf-cat').value;
+        var url = document.getElementById('rf-url').value.trim();
+
+        var race = {
+          id: 'r' + Date.now(),
+          name: name,
+          date: date,
+          category: category,
+          url: url,
+          lat: latlng.lat,
+          lng: latlng.lng
+        };
+        races.push(race);
+        persist();
+        map.removeLayer(tempMarker);
+        tempMarker = null;
+        addMarkerForRace(race);
+        renderList();
+      });
+      document.getElementById('rf-cancel').addEventListener('click', function(){
+        if(tempMarker){ map.closePopup(); map.removeLayer(tempMarker); tempMarker = null; }
+      });
+    }, 0);
+  });
+
+  function formHtml(){
+    var options = Object.keys(CATEGORIES).map(function(key){
+      return '<option value="' + key + '">' + CATEGORIES[key].label + '</option>';
+    }).join('');
+    return '<form class="rf" id="race-form">' +
+      '<h3>Nieuwe wedstrijd</h3>' +
+      '<label>Naam</label>' +
+      '<input type="text" id="rf-name" placeholder="bv. Ronde van Vlaanderen" required>' +
+      '<label>Datum</label>' +
+      '<input type="date" id="rf-date">' +
+      '<label>Categorie</label>' +
+      '<select id="rf-cat">' + options + '</select>' +
+      '<label>Link (optioneel)</label>' +
+      '<input type="url" id="rf-url" placeholder="https://...">' +
+      '<div class="actions">' +
+        '<button type="button" class="cancel" id="rf-cancel">Annuleren</button>' +
+        '<button type="submit" class="save">Opslaan</button>' +
+      '</div>' +
+    '</form>';
+  }
+
+  // ---------- Sidebar list ----------
+  function renderList(){
+    var wrap = document.getElementById('list-wrap');
+    wrap.innerHTML = '';
+    if(races.length === 0){
+      wrap.innerHTML = '<div class="empty-state">Nog geen wedstrijden.<br>Klik op de kaart om je eerste wedstrijd toe te voegen.</div>';
+      return;
+    }
+    var sorted = races.slice().sort(function(a,b){
+      return (a.date||'9999').localeCompare(b.date||'9999');
+    });
+    sorted.forEach(function(race, idx){
+      var cat = CATEGORIES[race.category] || CATEGORIES.overig;
+      var row = document.createElement('div');
+      row.className = 'race-row';
+      row.innerHTML =
+        '<div class="race-number" style="background:' + cat.color + '">' + (idx+1) + '</div>' +
+        '<div class="race-info">' +
+          '<p class="name">' + escapeHtml(race.name) + '</p>' +
+          '<div class="meta"><span>' + fmtDate(race.date) + '</span></div>' +
+        '</div>' +
+        '<button class="del-btn" title="Verwijderen">×</button>';
+
+      row.querySelector('.race-info').addEventListener('click', function(){
+        map.flyTo([race.lat, race.lng], 9, { duration: 0.8 });
+        var m = markers[race.id];
+        if(m) setTimeout(function(){ m.openPopup(); }, 850);
+      });
+      row.querySelector('.del-btn').addEventListener('click', function(ev){
+        ev.stopPropagation();
+        deleteRace(race.id);
+      });
+      wrap.appendChild(row);
+    });
+  }
+
+  function deleteRace(id){
+    races = races.filter(function(r){ return r.id !== id; });
+    if(markers[id]){ map.removeLayer(markers[id]); delete markers[id]; }
+    persist();
+    renderList();
+  }
+
+  loadRaces();
+})();
+</script>
+</body>
+</html>
